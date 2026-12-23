@@ -1,15 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { api } from '@/lib/api';
 import { withRanks, fmt, mmss, errorText } from '@/lib/rank';
 import Flower from '@/components/Flower';
 import Setup from '@/components/Setup';
-
-export default function AdminPage() {
-  if (!supabase) return <Setup />;
-  return <AdminGate />;
-}
 
 function Header({ onLogout }) {
   return (
@@ -30,28 +25,63 @@ function Header({ onLogout }) {
   );
 }
 
-function AdminGate() {
-  const [session, setSession] = useState(undefined);
+export default function AdminPage() {
+  // view: loading | login | no_password | no_db | ready
+  const [view, setView] = useState('loading');
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState('');
+  const offset = useRef(0);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+  const load = useCallback(async () => {
+    const { ok, status, data } = await api('/api/admin/dashboard');
+    if (ok) {
+      offset.current = Date.parse(data.now) - Date.now();
+      setD(data);
+      setErr('');
+      setView('ready');
+      return;
+    }
+    if (status === 401) setView('login');
+    else if (data.error === 'no_password') setView('no_password');
+    else if (data.error === 'no_db') setView('no_db');
+    else setErr('서버와 연결이 불안정해요. 자동으로 다시 시도할게요.');
   }, []);
 
-  if (session === undefined)
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (view !== 'ready') return;
+    const poll = setInterval(load, 1000);
+    return () => clearInterval(poll);
+  }, [view, load]);
+
+  const logout = async () => {
+    await api('/api/admin/logout', {});
+    setD(null);
+    setView('login');
+  };
+
+  if (view === 'loading')
     return (
       <main className="shell">
         <Header />
-        <p className="small">불러오는 중이에요</p>
+        {err ? <p className="notice">{err}</p> : <p className="small">불러오는 중이에요</p>}
       </main>
     );
-  if (!session) return <Login />;
-  return <Dashboard session={session} />;
+  if (view === 'no_password' || view === 'no_db')
+    return (
+      <main className="shell">
+        <Header />
+        <Setup what={view === 'no_password' ? 'password' : 'db'} />
+      </main>
+    );
+  if (view === 'login') return <Login onDone={load} />;
+  return <Dashboard d={d} conn={err} load={load} offset={offset} onLogout={logout} />;
 }
 
-function Login() {
-  const [email, setEmail] = useState('');
+function Login({ onDone }) {
   const [password, setPassword] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,9 +90,13 @@ function Login() {
     e.preventDefault();
     setBusy(true);
     setMsg('');
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { ok, data } = await api('/api/admin/login', { password });
     setBusy(false);
-    if (error) setMsg('로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.');
+    if (ok) {
+      setPassword('');
+      onDone();
+    } else if (data.error === 'wrong_password') setMsg('비밀번호가 맞지 않아요.');
+    else setMsg(errorText(data.error));
   };
 
   return (
@@ -70,9 +104,7 @@ function Login() {
       <Header />
       <form className="card login" onSubmit={submit}>
         <h3>관리자 로그인</h3>
-        <label htmlFor="email">이메일</label>
-        <input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <label htmlFor="password">비밀번호</label>
+        <label htmlFor="password">관리자 비밀번호</label>
         <input
           id="password"
           type="password"
@@ -90,10 +122,8 @@ function Login() {
   );
 }
 
-function Dashboard({ session }) {
-  const [d, setD] = useState(null);
+function Dashboard({ d, conn, load, offset, onLogout }) {
   const [err, setErr] = useState('');
-  const [notAdmin, setNotAdmin] = useState(false);
   const [edits, setEdits] = useState({});
   const [sel, setSel] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -101,56 +131,12 @@ function Dashboard({ session }) {
   const [newName, setNewName] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const [origin, setOrigin] = useState('');
-  const offset = useRef(0);
-
-  const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc('admin_dashboard');
-    if (error) {
-      if (error.message.includes('not_admin')) setNotAdmin(true);
-      else setErr('서버와 연결이 불안정해요. 자동으로 다시 시도할게요.');
-      return;
-    }
-    setErr('');
-    offset.current = Date.parse(data.now) - Date.now();
-    setD(data);
-  }, []);
 
   useEffect(() => {
     setOrigin(window.location.origin);
-    load();
-    const poll = setInterval(load, 1000);
     const clock = setInterval(() => setNow(Date.now()), 250);
-    return () => {
-      clearInterval(poll);
-      clearInterval(clock);
-    };
-  }, [load]);
-
-  const logout = () => supabase.auth.signOut();
-
-  if (notAdmin)
-    return (
-      <main className="shell">
-        <Header onLogout={logout} />
-        <div className="card">
-          <h3>관리자 권한이 없는 계정이에요</h3>
-          <p>
-            Supabase SQL Editor 에서 아래 문장을 실행하면 이 계정이 관리자가 돼요. 자세한 방법은 README 에 있어요.
-          </p>
-          <p>
-            <code>{`insert into public.admins (user_id) values ('${session.user.id}');`}</code>
-          </p>
-        </div>
-      </main>
-    );
-
-  if (!d)
-    return (
-      <main className="shell">
-        <Header onLogout={logout} />
-        {err ? <p className="notice">{err}</p> : <p className="small">불러오는 중이에요</p>}
-      </main>
-    );
+    return () => clearInterval(clock);
+  }, []);
 
   const s = d.state || {};
   const parts = d.participants || [];
@@ -162,74 +148,63 @@ function Dashboard({ session }) {
   const max = Math.max(1, ...parts.map((p) => Number(p.taps)));
   const rankOf = Object.fromEntries(withRanks(parts).map((p) => [p.id, p.rank]));
 
-  const run = async (fn, args) => {
+  const act = async (body) => {
     setBusy(true);
-    const { error } = await supabase.rpc(fn, args);
+    const { ok, data } = await api('/api/admin/action', body);
     setBusy(false);
-    if (error) setErr(errorText(error));
-    else setErr('');
+    setErr(ok ? '' : errorText(data.error));
     await load();
+    return ok;
   };
 
-  const start = () => selId && run('admin_start', { p_participant: selId });
-  const stop = () => run('admin_stop');
+  const start = () => selId && act({ action: 'start', id: selId });
+  const stop = () => act({ action: 'stop' });
   const reveal = () =>
     setConfirm({
       text: '모든 관객 화면에 순위와 터치 수를 공개할까요?',
       yes: '공개하기',
-      go: () => run('admin_reveal', { p_revealed: true }),
+      go: () => act({ action: 'reveal', revealed: true }),
     });
-  const unreveal = () => run('admin_reveal', { p_revealed: false });
+  const unreveal = () => act({ action: 'reveal', revealed: false });
   const reset = () =>
     setConfirm({
       text: '모든 참가자의 누적 터치와 무대별 기록을 지울까요? 참가자 이름은 그대로 남아요. 지운 기록은 되돌릴 수 없어요.',
       yes: '모두 지우기',
-      go: () => run('admin_reset'),
+      go: () => act({ action: 'reset' }),
     });
 
   const add = async (e) => {
     e.preventDefault();
     const name = newName.trim();
     if (!name) return;
-    const sort_order = Math.max(0, ...parts.map((p) => p.sort_order || 0)) + 1;
-    const { error } = await supabase.from('participants').insert({ name, sort_order });
-    if (error) setErr(errorText(error));
-    else setNewName('');
-    load();
+    if (await act({ action: 'add', name })) setNewName('');
   };
 
   const saveName = async (p) => {
     const value = edits[p.id];
     if (value === undefined) return;
     const name = value.trim();
-    const next = { ...edits };
-    delete next[p.id];
-    if (!name || name === p.name) {
-      setEdits(next);
-      return;
-    }
-    const { error } = await supabase.from('participants').update({ name }).eq('id', p.id);
-    if (error) setErr(errorText(error));
-    setEdits(next);
-    load();
+    if (name && name !== p.name) await act({ action: 'rename', id: p.id, name });
+    setEdits((prev) => {
+      const next = { ...prev };
+      delete next[p.id];
+      return next;
+    });
   };
 
   const remove = (p) =>
     setConfirm({
       text: `'${p.name}'을(를) 삭제할까요? 누적 ${fmt(p.taps)}회도 함께 사라져요.`,
       yes: '삭제',
-      go: async () => {
-        const { error } = await supabase.from('participants').delete().eq('id', p.id);
-        if (error) setErr(errorText(error));
-        load();
-      },
+      go: () => act({ action: 'delete', id: p.id }),
     });
 
   const stateText = active ? '투표 중 · ' + (current?.name ?? '') : revealed ? '결과 공개 중' : '대기 중';
 
   return (
     <main className="shell">
-      <Header onLogout={logout} />
+      <Header onLogout={onLogout} />
+      {conn && <p className="notice">{conn}</p>}
       {err && <p className="notice">{err}</p>}
 
       <div className="grid">
@@ -264,7 +239,9 @@ function Dashboard({ session }) {
             <span className="small">{active ? '이번 무대 터치 (진행 중)' : '진행 중인 투표가 없어요'}</span>
             <span className="big-n">{fmt(d.round_taps)}</span>
           </div>
-          {revealed && !active && <p className="small">결과를 공개하는 중에는 투표를 시작할 수 없어요. 공개를 취소하면 시작할 수 있어요.</p>}
+          {revealed && !active && (
+            <p className="small">결과를 공개하는 중에는 투표를 시작할 수 없어요. 공개를 취소하면 시작할 수 있어요.</p>
+          )}
         </section>
 
         <section className="card">
@@ -310,7 +287,7 @@ function Dashboard({ session }) {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
             />
-            <button className="btn go" type="submit">
+            <button className="btn go" type="submit" disabled={busy}>
               추가
             </button>
           </form>
@@ -323,7 +300,7 @@ function Dashboard({ session }) {
               ? '투표를 멈춘 뒤에 공개할 수 있어요.'
               : revealed
                 ? '지금 모든 관객 화면에 순위가 보이고 있어요. 취소하면 다시 대기 화면으로 돌아가요.'
-                : '누르는 순간 모든 관객 화면에 순위와 터치 수가 떠요.'}
+                : '누르면 몇 초 안에 모든 관객 화면에 순위와 터치 수가 떠요.'}
           </p>
           <button className="btn pubb" onClick={revealed ? unreveal : reveal} disabled={busy || active}>
             {revealed ? '공개 취소' : '전체 공개'}

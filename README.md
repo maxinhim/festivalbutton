@@ -4,7 +4,9 @@
 관객은 휴대폰에서 가운데 초록 버튼을 연타하고, 관리자는 공연마다 투표를 켜고 끄며, 마지막에 결과를 전체 공개합니다.
 
 - 관객 화면: `/`
-- 관리자 화면: `/admin`
+- 관리자 화면: `/admin` (관리자 비밀번호로 로그인)
+
+Vercel 하나에 무료 Neon Postgres 를 붙여서 돌아갑니다. 따로 가입할 데이터베이스 서비스는 Vercel 화면 안에서 연결됩니다.
 
 ## 동작 방식
 
@@ -14,50 +16,49 @@
 | 투표 중 | 초록 버튼, 지금 무대 이름 | 경과 시간, 이번 무대 터치, 누적 터치와 순위 |
 | 전체 공개 | 시상대와 전체 순위, 터치 수 | 공개 취소 가능 |
 
-- 관객은 공개 전까지 어떤 숫자도 볼 수 없습니다. 숫자는 관리자 로그인으로만 읽을 수 있게 데이터베이스 권한(RLS)으로 막혀 있습니다.
+- 관객 휴대폰은 투표 중에는 1.5초마다, 기다리는 동안에는 3초마다 서버와 주고받습니다. 그래서 관리자가 투표를 시작하거나 공개하면 관객 화면은 3초 안에 바뀝니다.
+- 관객은 공개 전까지 어떤 숫자도 받지 않습니다. 숫자는 관리자 쿠키가 있어야만 서버가 내려 줍니다.
 - 투표 중에는 참가자를 바꾸거나 결과를 공개할 수 없고, 공개 중에는 투표를 시작할 수 없습니다.
 - 같은 참가자를 여러 번 켜고 끄면 터치가 계속 더해집니다. 터치 수가 같으면 같은 순위입니다.
+- 데이터베이스 표는 앱이 처음 쓰일 때 자동으로 만들어집니다. SQL 을 따로 실행할 필요가 없습니다.
 
 ### 연타 남용 대응
 
-- 휴대폰은 터치를 0.6초마다 모아서 한 번에 보냅니다.
-- 서버 함수 `submit_taps` 는 한 번에 최대 40회, 휴대폰마다 초당 최대 25회까지만 인정합니다. 사람이 손가락으로 낼 수 있는 속도보다 넉넉하지만, 매크로나 스크립트로 수천 번을 보내는 것은 막습니다.
+- 휴대폰은 터치를 모아서 한 번에 보냅니다.
+- 서버는 한 번에 최대 40회, 휴대폰마다 초당 최대 25회까지만 인정합니다. 사람이 손가락으로 낼 수 있는 속도보다 넉넉하지만, 매크로나 스크립트로 수천 번을 보내는 것은 막습니다.
 - 휴대폰 구분은 브라우저에 저장한 무작위 ID 로 합니다. 마음먹고 ID 를 바꿔 가며 보내는 사람까지 막지는 못하므로, 교회 행사 수준의 보호라고 생각해 주세요.
 
-## 1. Supabase 준비
+### 무료 한도 (2026년 12월 기준)
 
-1. [Supabase](https://supabase.com) 에서 새 프로젝트를 만듭니다. 지역은 Northeast Asia (Seoul) 를 권장합니다.
-2. 왼쪽 메뉴 **SQL Editor** 에서 `supabase/schema.sql` 파일 내용을 전부 붙여 넣고 **Run** 합니다. 여러 번 실행해도 괜찮습니다.
-3. **Authentication > Users > Add user > Create new user** 에서 관리자 이메일과 비밀번호를 만듭니다. **Auto Confirm User** 를 켜 두세요.
-4. 다시 **SQL Editor** 에서 아래 문장을 실행해 그 계정을 관리자로 지정합니다. 이메일만 바꾸면 됩니다.
+- Vercel Hobby: 한 달에 함수 호출 100만 번, CDN 요청 100만 번. 넘으면 30일 동안 막힙니다.
+- Neon Free: 프로젝트마다 한 달 100 CU-시간, 저장 공간 1 GB. 5분 동안 쓰지 않으면 잠들었다가 다음 요청에 다시 깨어납니다.
+- 대략 계산: 관객 200명이 투표 40분, 대기 80분 동안 접속하면 약 65만 번 호출입니다. 리허설까지 합쳐 관객 수가 이보다 훨씬 많다면 미리 알려 주세요. 주고받는 간격을 늘려서 줄일 수 있어요(`app/page.js` 맨 위 숫자).
 
-   ```sql
-   insert into public.admins (user_id)
-   select id from auth.users where email = '관리자이메일@example.com'
-   on conflict do nothing;
-   ```
-
-5. **Project Settings > API** (또는 **API Keys**) 에서 Project URL 과 anon(public) 키 또는 publishable 키를 복사해 둡니다. service_role 키나 secret 키는 쓰지 않습니다.
-
-## 2. Vercel 배포
+## 1. Vercel 에 배포하기
 
 1. [Vercel](https://vercel.com) 에서 **Add New > Project** 를 누르고 GitHub 저장소 `maxinhim/festivalbutton` 을 가져옵니다.
-2. Framework 는 Next.js 로 자동 선택됩니다. **Environment Variables** 에 두 값을 넣습니다.
-   - `NEXT_PUBLIC_SUPABASE_URL` : Supabase Project URL
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` : anon 또는 publishable 키
-3. **Deploy** 를 누릅니다. 환경 변수를 나중에 바꿨다면 **Redeploy** 해야 반영됩니다.
-4. 배포 주소의 `/admin` 에서 관리자 로그인 후 참가자를 추가합니다.
+2. **Environment Variables** 에 하나를 넣습니다.
+   - `ADMIN_PASSWORD` : 관리자 화면 비밀번호. 길고 추측하기 어렵게 정하세요.
+3. **Deploy** 를 누릅니다. 이 시점에는 데이터베이스가 없어서 관객 화면에 "아직 준비 중이에요" 가 보이는 게 정상입니다.
+
+## 2. Neon 데이터베이스 연결하기
+
+1. Vercel 프로젝트 화면 위쪽 **Storage** 탭에서 **Create Database** 를 누르고 **Neon** (Serverless Postgres) 을 고릅니다.
+2. 처음이면 Neon 이용 약관 동의와 계정 연결 화면이 나옵니다. **Free** 플랜, 지역은 **Singapore (aws-ap-southeast-1)** 를 고르세요. 앱 서버도 싱가포르(`vercel.json` 의 `sin1`)에서 돌도록 맞춰 두었습니다.
+3. 만든 데이터베이스를 이 프로젝트에 **Connect** 합니다. `DATABASE_URL` 등이 자동으로 들어갑니다.
+4. **Deployments** 탭에서 가장 최근 배포의 **⋯ > Redeploy** 를 누릅니다. 환경 변수는 다시 배포해야 반영됩니다.
+5. 배포 주소의 `/admin` 에 들어가 비밀번호로 로그인하고 참가자를 추가합니다.
 
 ## 3. 내 PC 에서 실행해 보기 (Windows PowerShell)
 
-Node.js 20 이상이 필요합니다.
+Node.js 20 이상이 필요합니다. Neon 대시보드의 **Connect** 에서 연결 문자열(pooled)을 복사해 두세요.
 
 ```powershell
 git clone https://github.com/maxinhim/festivalbutton.git
 cd festivalbutton
 npm install
 Copy-Item .env.example .env.local
-notepad .env.local   # Supabase URL 과 키를 넣고 저장
+notepad .env.local   # DATABASE_URL 과 ADMIN_PASSWORD 를 넣고 저장
 npm run dev
 ```
 
@@ -74,5 +75,6 @@ npm run dev
 
 - `app/page.js` : 관객 화면
 - `app/admin/page.js` : 관리자 화면
-- `supabase/schema.sql` : 표, 권한, 서버 함수
-- `lib/` , `components/` : 공용 코드
+- `app/api/` : 서버 API (터치 받기, 관리자 로그인과 조작)
+- `lib/schema.js` : 데이터베이스 표와 함수 (자동 생성)
+- `lib/db.js`, `lib/auth.js` : 데이터베이스 연결, 관리자 로그인 확인

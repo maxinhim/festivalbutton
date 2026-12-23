@@ -1,14 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+import { useEffect, useRef, useState } from 'react';
+import { api } from '@/lib/api';
 import { burst } from '@/lib/fx';
 import Flower from '@/components/Flower';
 import Results from '@/components/Results';
-import Setup from '@/components/Setup';
 
-// 터치를 모아서 보내는 간격(밀리초). 서버는 휴대폰마다 초당 25회, 한 번에 40회까지만 인정합니다.
-const FLUSH_MS = 600;
+// 서버와 주고받는 간격(밀리초).
+// 투표 중에는 모아 둔 터치를 1.5초마다 보내고, 기다리는 동안에는 3초마다 상태만 확인합니다.
+// 서버는 휴대폰마다 초당 25회, 한 번에 40회까지만 인정합니다.
+const ACTIVE_MS = 1500;
+const IDLE_MS = 3000;
+const REVEALED_MS = 6000;
 const MAX_PENDING = 40;
 
 function getClientId() {
@@ -25,63 +28,54 @@ function getClientId() {
 }
 
 export default function AudiencePage() {
-  if (!supabase) return <Setup />;
-  return <Audience />;
-}
-
-function Audience() {
   const [st, setSt] = useState(null);
   const [err, setErr] = useState('');
   const pending = useRef(0);
-  const clientId = useRef(null);
   const activeRef = useRef(false);
   const wrapRef = useRef(null);
   const fxRef = useRef(null);
   const btnRef = useRef(null);
 
-  const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc('public_state');
-    if (error) {
-      setErr('연결이 잠시 불안정해요. 자동으로 다시 연결할게요.');
-      return;
-    }
-    setErr('');
-    setSt(data);
-    activeRef.current = !!data?.active && !data?.revealed;
-    if (!activeRef.current) pending.current = 0;
-  }, []);
-
   useEffect(() => {
-    clientId.current = getClientId();
-    load();
+    const clientId = getClientId();
+    let timer = null;
+    let stopped = false;
+    let running = false;
 
-    // 상태가 바뀌면 실시간으로 알림을 받고, 혹시 놓쳐도 4초마다 다시 확인합니다.
-    const channel = supabase
-      .channel('event-state')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'event_state' }, () => load())
-      .subscribe();
-    const poll = setInterval(load, 4000);
+    const sync = async () => {
+      if (running) return;
+      running = true;
+      clearTimeout(timer);
+      const n = activeRef.current ? pending.current : 0;
+      pending.current = 0;
+      const { ok, status, data } = await api('/api/sync', { client: clientId, taps: n });
+      running = false;
+      if (stopped) return;
+      if (ok) {
+        setErr('');
+        setSt(data);
+        activeRef.current = !!data.active && !data.revealed;
+        if (!activeRef.current) pending.current = 0;
+      } else {
+        if (activeRef.current) pending.current = Math.min(pending.current + n, MAX_PENDING);
+        setErr(status === 503 ? '아직 준비 중이에요. 관리자에게 알려 주세요.' : '연결이 잠시 불안정해요. 자동으로 다시 연결할게요.');
+      }
+      const wait = activeRef.current ? ACTIVE_MS : data?.revealed ? REVEALED_MS : IDLE_MS;
+      if (document.visibilityState === 'visible') timer = setTimeout(sync, wait);
+    };
+
     const onVisible = () => {
-      if (document.visibilityState === 'visible') load();
+      if (document.visibilityState === 'visible') sync();
     };
     document.addEventListener('visibilitychange', onVisible);
-
-    const flush = setInterval(async () => {
-      const n = pending.current;
-      if (!n) return;
-      pending.current = 0;
-      if (!activeRef.current) return;
-      const { error } = await supabase.rpc('submit_taps', { p_client: clientId.current, p_count: n });
-      if (error) pending.current = Math.min(pending.current + n, MAX_PENDING);
-    }, FLUSH_MS);
+    sync();
 
     return () => {
-      supabase.removeChannel(channel);
-      clearInterval(poll);
-      clearInterval(flush);
+      stopped = true;
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [load]);
+  }, []);
 
   const tap = (x, y) => {
     if (!activeRef.current) return;
