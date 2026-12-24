@@ -45,7 +45,10 @@ export async function POST(req) {
         case 'delete':
           await sql`delete from participants
                     where id = ${id}
-                      and id is distinct from (select active_participant_id from event_state where id = 1)`;
+                      and not exists (
+                        select 1 from event_state
+                        where id = 1 and active_participant_id = ${id} and closes_at > now()
+                      )`;
           break;
         default:
           throw Object.assign(new Error('unknown action'), { status: 400 });

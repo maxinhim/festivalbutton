@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { withRanks, fmt, mmss, errorText } from '@/lib/rank';
+import { JOIN_SECONDS, CLOSE_SECONDS } from '@/lib/round';
 import Flower from '@/components/Flower';
 import Setup from '@/components/Setup';
 import AudienceQR from '@/components/AudienceQR';
@@ -139,11 +140,12 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
 
   const s = d.state || {};
   const parts = d.participants || [];
-  const active = s.active_participant_id != null;
+  const active = !!d.open;
   const revealed = !!s.revealed;
   const current = parts.find((p) => p.id === s.active_participant_id);
   const selId = parts.some((p) => p.id === sel) ? sel : active ? s.active_participant_id : parts[0]?.id ?? null;
-  const elapsed = active && s.started_at ? (now + offset.current - Date.parse(s.started_at)) / 1000 : 0;
+  const sinceStart = active && s.started_at ? (now + offset.current - Date.parse(s.started_at)) / 1000 : 0;
+  const toClose = active && s.closes_at ? (Date.parse(s.closes_at) - now - offset.current) / 1000 : 0;
   const max = Math.max(1, ...parts.map((p) => Number(p.taps)));
   const rankOf = Object.fromEntries(withRanks(parts).map((p) => [p.id, p.rank]));
 
@@ -157,7 +159,15 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
   };
 
   const start = () => selId && act({ action: 'start', id: selId });
-  const stop = () => act({ action: 'stop' });
+  const stop = () =>
+    setConfirm({
+      text:
+        sinceStart < JOIN_SECONDS + 14
+          ? '아직 10초를 다 쓰지 못한 휴대폰이 있을 수 있어요. 지금 마감하면 그 몫은 들어오지 못해요. 마감할까요?'
+          : '지금 집계를 마감할까요? 마감 뒤에 도착하는 응원은 들어오지 못해요.',
+      yes: '지금 마감',
+      go: () => act({ action: 'stop' }),
+    });
   const reveal = () =>
     setConfirm({
       text: '모든 관객 화면에 순위와 터치 수를 공개할까요?',
@@ -198,7 +208,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
       go: () => act({ action: 'delete', id: p.id }),
     });
 
-  const stateText = active ? '투표 중 · ' + (current?.name ?? '') : revealed ? '결과 공개 중' : '대기 중';
+  const stateText = active ? '관객 투표 중 · ' + (current?.name ?? '') : revealed ? '결과 공개 중' : '대기 중';
 
   return (
     <main className="shell">
@@ -213,7 +223,10 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
               <span className="lbl">현재 상태</span>
               <strong className="state">{stateText}</strong>
             </div>
-            <span className={'timer' + (active ? ' on' : '')}>{mmss(elapsed)}</span>
+            <div style={{ textAlign: 'end' }}>
+              <span className="lbl">{active ? '집계 마감까지' : '\u00a0'}</span>
+              <span className={'timer' + (active ? ' on' : '')}>{mmss(Math.max(0, toClose))}</span>
+            </div>
           </div>
           <div>
             <label htmlFor="curSel">무대에 오를 참가자</label>
@@ -228,16 +241,22 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
           </div>
           <div className="row">
             <button className="btn go" onClick={start} disabled={busy || active || revealed || !selId}>
-              투표 시작
+              투표 시작 (3·2·1 뒤 10초)
             </button>
             <button className="btn stop" onClick={stop} disabled={busy || !active}>
-              투표 중단
+              지금 마감
             </button>
           </div>
           <div className="liveTop">
-            <span className="small">{active ? '이번 무대 터치 (진행 중)' : '진행 중인 투표가 없어요'}</span>
+            <span className="small">
+              {active ? '이번 무대 터치 (모이는 중)' : '마지막 무대 터치'} · 참여한 휴대폰 {fmt(d.round_devices)}대
+            </span>
             <span className="big-n">{fmt(d.round_taps)}</span>
           </div>
+          <p className="small">
+            시작을 누르면 휴대폰마다 신호를 받은 순간부터 3·2·1 과 10초가 따로 흘러가요. 늦게 받은 휴대폰도 10초를 다 쓸 수 있게
+            시작 후 {CLOSE_SECONDS}초 동안 집계를 받고 자동으로 마감해요.
+          </p>
           {revealed && !active && (
             <p className="small">결과를 공개하는 중에는 투표를 시작할 수 없어요. 공개를 취소하면 시작할 수 있어요.</p>
           )}
@@ -296,7 +315,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
           <h3>결과 공개</h3>
           <p>
             {active
-              ? '투표를 멈춘 뒤에 공개할 수 있어요.'
+              ? '집계가 마감된 뒤에 공개할 수 있어요.'
               : revealed
                 ? '지금 모든 관객 화면에 순위가 보이고 있어요. 취소하면 다시 대기 화면으로 돌아가요.'
                 : '누르면 몇 초 안에 모든 관객 화면에 순위와 터치 수가 떠요.'}
@@ -310,13 +329,12 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
 
         <section className="card">
           <h3>무대별 기록</h3>
-          <p>투표를 시작하고 멈출 때마다 한 줄씩 쌓여요.</p>
+          <p>무대마다 집계가 마감되면 한 줄씩 쌓여요.</p>
           <ol className="rounds">
             {(d.rounds || []).length === 0 && <li className="small">아직 기록이 없어요</li>}
             {(d.rounds || []).map((r) => (
               <li key={r.id}>
-                {r.participant_name} · <b>{fmt(r.taps)}회</b>{' '}
-                <span>({mmss((Date.parse(r.ended_at) - Date.parse(r.started_at)) / 1000)})</span>
+                {r.participant_name} · <b>{fmt(r.taps)}회</b> <span>(휴대폰 {fmt(r.devices)}대)</span>
               </li>
             ))}
           </ol>
