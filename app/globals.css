@@ -116,12 +116,7 @@ code{background:#24081d;padding:1px 6px;border-radius:6px;overflow-wrap:anywhere
 .qrbig .qrbig-url{color:var(--ink);font:400 clamp(24px,4vw,52px)/1.1 'Do Hyeon',sans-serif;overflow-wrap:anywhere}
 .qrbig .btn{min-width:140px}
 
-/* 3·2·1 카운트다운과 10초 타이머 */
-.timer10{font:400 clamp(88px,30vw,150px)/1 'Do Hyeon',sans-serif;font-variant-numeric:tabular-nums;min-height:1em;margin-top:6px;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.45)}
-.timer10.white{color:#fff}
-.timer10.yellow{color:#ffd400}
-.timer10.red{color:#ff3b3b}
-.timer10 + .btnwrap{margin-top:14px}
+/* 3·2·1 카운트다운 */
 .cover{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.72);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .cover span{font:400 min(70vw,60vh)/1 'Do Hyeon',sans-serif;color:#fff;text-shadow:0 8px 40px rgba(0,0,0,.6);animation:pop .35s ease-out}
 .cover span.word{font-size:min(34vw,30vh)}

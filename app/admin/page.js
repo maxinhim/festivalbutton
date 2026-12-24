@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { withRanks, fmt, mmss, errorText } from '@/lib/rank';
-import { JOIN_SECONDS, CLOSE_SECONDS } from '@/lib/round';
 import Flower from '@/components/Flower';
 import Setup from '@/components/Setup';
 import AudienceQR from '@/components/AudienceQR';
@@ -144,8 +143,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
   const revealed = !!s.revealed;
   const current = parts.find((p) => p.id === s.active_participant_id);
   const selId = parts.some((p) => p.id === sel) ? sel : active ? s.active_participant_id : parts[0]?.id ?? null;
-  const sinceStart = active && s.started_at ? (now + offset.current - Date.parse(s.started_at)) / 1000 : 0;
-  const toClose = active && s.closes_at ? (Date.parse(s.closes_at) - now - offset.current) / 1000 : 0;
+  const elapsed = active && s.started_at ? (now + offset.current - Date.parse(s.started_at)) / 1000 : 0;
   const max = Math.max(1, ...parts.map((p) => Number(p.taps)));
   const rankOf = Object.fromEntries(withRanks(parts).map((p) => [p.id, p.rank]));
 
@@ -159,15 +157,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
   };
 
   const start = () => selId && act({ action: 'start', id: selId });
-  const stop = () =>
-    setConfirm({
-      text:
-        sinceStart < JOIN_SECONDS + 14
-          ? '아직 10초를 다 쓰지 못한 휴대폰이 있을 수 있어요. 지금 마감하면 그 몫은 들어오지 못해요. 마감할까요?'
-          : '지금 집계를 마감할까요? 마감 뒤에 도착하는 응원은 들어오지 못해요.',
-      yes: '지금 마감',
-      go: () => act({ action: 'stop' }),
-    });
+  const stop = () => act({ action: 'stop' });
   const reveal = () =>
     setConfirm({
       text: '모든 관객 화면에 순위와 터치 수를 공개할까요?',
@@ -224,8 +214,8 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
               <strong className="state">{stateText}</strong>
             </div>
             <div style={{ textAlign: 'end' }}>
-              <span className="lbl">{active ? '집계 마감까지' : '\u00a0'}</span>
-              <span className={'timer' + (active ? ' on' : '')}>{mmss(Math.max(0, toClose))}</span>
+              <span className="lbl">{active ? '시작 후 지난 시간' : '\u00a0'}</span>
+              <span className={'timer' + (active ? ' on' : '')}>{mmss(Math.max(0, elapsed))}</span>
             </div>
           </div>
           <div>
@@ -241,10 +231,10 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
           </div>
           <div className="row">
             <button className="btn go" onClick={start} disabled={busy || active || revealed || !selId}>
-              투표 시작 (3·2·1 뒤 10초)
+              투표 시작
             </button>
             <button className="btn stop" onClick={stop} disabled={busy || !active}>
-              지금 마감
+              투표 종료
             </button>
           </div>
           <div className="liveTop">
@@ -254,8 +244,8 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
             <span className="big-n">{fmt(d.round_taps)}</span>
           </div>
           <p className="small">
-            시작을 누르면 휴대폰마다 신호를 받은 순간부터 3·2·1 과 10초가 따로 흘러가요. 늦게 받은 휴대폰도 10초를 다 쓸 수 있게
-            시작 후 {CLOSE_SECONDS}초 동안 집계를 받고 자동으로 마감해요.
+            시작을 누르면 관객 휴대폰에 3·2·1 카운트다운이 뜬 뒤 버튼이 열리고, 종료를 누를 때까지 누른 횟수를 세요. 휴대폰은 1.5초마다
+            횟수를 보내고, 종료 직전에 누른 몫이 몇 초 늦게 도착하는 것까지 받아요.
           </p>
           {revealed && !active && (
             <p className="small">결과를 공개하는 중에는 투표를 시작할 수 없어요. 공개를 취소하면 시작할 수 있어요.</p>
@@ -315,7 +305,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
           <h3>결과 공개</h3>
           <p>
             {active
-              ? '집계가 마감된 뒤에 공개할 수 있어요.'
+              ? '투표를 종료한 뒤에 공개할 수 있어요.'
               : revealed
                 ? '지금 모든 관객 화면에 순위가 보이고 있어요. 취소하면 다시 대기 화면으로 돌아가요.'
                 : '누르면 몇 초 안에 모든 관객 화면에 순위와 터치 수가 떠요.'}
@@ -329,7 +319,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
 
         <section className="card">
           <h3>무대별 기록</h3>
-          <p>무대마다 집계가 마감되면 한 줄씩 쌓여요.</p>
+          <p>투표를 종료할 때마다 한 줄씩 쌓여요.</p>
           <ol className="rounds">
             {(d.rounds || []).length === 0 && <li className="small">아직 기록이 없어요</li>}
             {(d.rounds || []).map((r) => (
