@@ -49,6 +49,11 @@ Vercel 하나에 무료 Neon Postgres 를 붙여서 돌아갑니다. 따로 가�
 4. **Deployments** 탭에서 가장 최근 배포의 **⋯ > Redeploy** 를 누릅니다. 환경 변수는 다시 배포해야 반영됩니다.
 5. 배포 주소의 `/admin` 에 들어가 비밀번호로 로그인하고 참가자를 추가합니다.
 
+### 관객에게 로그인 화면이 뜰 때
+
+`festivalbutton-xxxx-maxinhim.vercel.app` 처럼 중간에 무작위 글자가 들어간 주소는 배포마다 생기는 주소라서, Vercel 배포 보호 때문에 로그인 화면이 뜰 수 있습니다. 관객에게는 항상 `https://festivalbutton.vercel.app` (또는 QR코드)을 알려 주세요.
+배포별 주소까지 모두 열어 두려면 Vercel 프로젝트 **Settings > Deployment Protection** 에서 **Vercel Authentication** 을 끄면 됩니다.
+
 ## 3. 내 PC 에서 실행해 보기 (Windows PowerShell)
 
 Node.js 20 이상이 필요합니다. Neon 대시보드의 **Connect** 에서 연결 문자열(pooled)을 복사해 두세요.
@@ -67,7 +72,7 @@ npm run dev
 ## 4. 행사 당일 순서
 
 1. 공연 전에 관리자 화면에서 참가자 이름을 정리하고, **모든 기록 초기화** 로 연습 기록을 지웁니다.
-2. 관리자 화면의 **관객 접속 QR코드** 카드에서 **크게 띄우기** 를 눌러 행사장 화면에 QR코드를 띄웁니다. 지금 접속한 주소를 기준으로 만들어지므로 도메인을 바꿔도 따로 고칠 필요가 없습니다.
+2. 관리자 화면의 **관객 접속 QR코드** 카드에서 **크게 띄우기** 를 눌러 행사장 화면에 QR코드를 띄웁니다. QR코드에는 공개 운영 주소 `https://festivalbutton.vercel.app` 이 들어갑니다. 다른 도메인을 쓰려면 Vercel 환경 변수 `NEXT_PUBLIC_AUDIENCE_URL` 에 넣고 다시 배포하세요.
 3. 공연이 시작되면 참가자를 고르고 **투표 시작**, 공연이 끝나면 **투표 중단**.
 4. 모든 공연이 끝나면 **전체 공개** 를 누릅니다.
 

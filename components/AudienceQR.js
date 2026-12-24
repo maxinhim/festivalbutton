@@ -3,18 +3,31 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 
-// 지금 접속한 주소를 기준으로 관객 화면(/) QR 코드를 만듭니다.
-// 외부 서비스 없이 브라우저 안에서 직접 그립니다.
+// 관객에게 알려 줄 공개 운영 주소. Vercel 의 배포별 주소(festivalbutton-xxxx-....vercel.app)는
+// 배포 보호 때문에 Vercel 로그인을 요구하므로, 항상 운영 주소로 QR 코드를 만듭니다.
+// 바꾸려면 Vercel 환경 변수 NEXT_PUBLIC_AUDIENCE_URL 에 넣고 다시 배포하세요.
+const PUBLIC_URL = process.env.NEXT_PUBLIC_AUDIENCE_URL || 'https://festivalbutton.vercel.app';
+
+function audienceUrl() {
+  const { hostname, origin } = window.location;
+  // 내 PC 에서 시험할 때는 지금 주소를 그대로 씁니다.
+  const base = hostname === 'localhost' || hostname === '127.0.0.1' ? origin : PUBLIC_URL;
+  return base.replace(/\/+$/, '') + '/';
+}
+
+// 외부 서비스 없이 브라우저 안에서 QR 코드를 직접 그립니다.
 export default function AudienceQR() {
   const [url, setUrl] = useState('');
   const [svg, setSvg] = useState('');
   const [big, setBig] = useState(false);
   const [copied, setCopied] = useState('');
+  const [elsewhere, setElsewhere] = useState(false);
   const overlayRef = useRef(null);
 
   useEffect(() => {
-    const u = window.location.origin + '/';
+    const u = audienceUrl();
     setUrl(u);
+    setElsewhere(new URL(u).host !== window.location.host);
     QRCode.toString(u, {
       type: 'svg',
       margin: 2,
@@ -63,6 +76,11 @@ export default function AudienceQR() {
       <p className="qrurl">
         <code>{host || '주소 확인 중'}</code>
       </p>
+      {elsewhere && (
+        <p className="small">
+          지금 보고 계신 주소와 관객 주소가 달라요. 관객에게는 위 주소를 알려 주세요. 배포별 주소는 Vercel 로그인을 요구할 수 있어요.
+        </p>
+      )}
       <div className="row">
         <button className="btn pubb" onClick={() => setBig(true)} disabled={!svg}>
           크게 띄우기
