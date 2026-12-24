@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { withRanks, fmt, mmss, errorText } from '@/lib/rank';
 import Flower from '@/components/Flower';
 import Setup from '@/components/Setup';
+import AudienceQR from '@/components/AudienceQR';
 
 function Header({ onLogout }) {
   return (
@@ -130,10 +131,8 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
   const [confirm, setConfirm] = useState(null);
   const [newName, setNewName] = useState('');
   const [now, setNow] = useState(() => Date.now());
-  const [origin, setOrigin] = useState('');
 
   useEffect(() => {
-    setOrigin(window.location.origin);
     const clock = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(clock);
   }, []);
@@ -307,13 +306,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
           </button>
         </section>
 
-        <section className="card">
-          <h3>관객 접속 주소</h3>
-          <p>이 주소를 화면에 띄우거나 QR 코드로 만들어 나눠 주세요.</p>
-          <p>
-            <code>{origin || '배포한 주소'}</code>
-          </p>
-        </section>
+        <AudienceQR />
 
         <section className="card">
           <h3>무대별 기록</h3>
