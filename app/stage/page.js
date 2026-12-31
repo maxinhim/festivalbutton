@@ -186,10 +186,10 @@ function Stage({ d, feed, offline }) {
       // 투표가 많을수록 큰 것은 더 커지지만 작은 것도 계속 섞여서 크기 차이가 유지됩니다.
       const pick = Math.random();
       let vary;
-      if (pick < 0.55) vary = (0.25 + Math.random() * 0.45) * (0.8 + 0.4 * intensity);
-      else if (pick < 0.88) vary = (0.6 + Math.random() * 0.8) * (0.6 + 0.5 * intensity);
-      else vary = (1.5 + Math.random() * 1.3) * (0.55 + 0.9 * intensity);
-      const r = Math.min(H * 0.17, (7 + z * 68) * base * vary);
+      if (pick < 0.62) vary = (0.25 + Math.random() * 0.45) * (0.8 + 0.4 * intensity);
+      else if (pick < 0.96) vary = (0.6 + Math.random() * 0.8) * (0.6 + 0.5 * intensity);
+      else vary = (1.4 + Math.random() * 0.9) * (0.55 + 0.6 * intensity);
+      const r = Math.min(H * 0.13, (7 + z * 68) * base * vary);
       const b = {
         x: W * (0.02 + Math.random() * 0.96),
         y: H + r + Math.random() * 60,
