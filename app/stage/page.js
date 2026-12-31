@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import Results from '@/components/Results';
+import { audienceUrl, audienceQrSvg } from '@/lib/audience';
 
 // 무대 전광판 화면. 행사장 스크린에 전체 화면으로 띄워 둡니다.
 // 1초마다 이번 무대에 모인 터치 수를 확인하고, 늘어난 만큼 아래에서 초록 버블이 올라갑니다.
@@ -139,6 +140,14 @@ function makeSprite(hue) {
 function Stage({ d, feed, offline }) {
   const canvasRef = useRef(null);
   const [video, setVideo] = useState('loading'); // loading | ok | none
+  const [qr, setQr] = useState({ svg: '', host: '' });
+
+  useEffect(() => {
+    const u = audienceUrl();
+    audienceQrSvg(u)
+      .then((svg) => setQr({ svg, host: u.replace(/^https?:\/\//, '').replace(/\/$/, '') }))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -351,6 +360,13 @@ function Stage({ d, feed, offline }) {
             <p className="board-sub">{sub}</p>
           </div>
         </section>
+      )}
+
+      {qr.svg && !revealed && (
+        <aside className="stage-qr" aria-label="관객 투표 QR코드">
+          <div className="stage-qr-img" dangerouslySetInnerHTML={{ __html: qr.svg }} />
+          <p>QR 찍고 응원 투표</p>
+        </aside>
       )}
 
       {offline && <p className="stage-off">연결이 잠시 끊겼어요. 자동으로 다시 연결할게요.</p>}

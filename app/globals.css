@@ -150,7 +150,7 @@ code{background:#24081d;padding:1px 6px;border-radius:6px;overflow-wrap:anywhere
 .board-label-quiet{background:none;border-color:transparent;color:rgba(255,255,255,.6);font-weight:500}
 .board-name{margin:0;font-family:'Noto Sans KR',sans-serif;font-weight:900;line-height:1.1;letter-spacing:-.02em;max-width:100%;overflow-wrap:anywhere;word-break:keep-all;background:linear-gradient(180deg,#ffffff 0%,#fff1f6 55%,#ffc6dc 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 .06em .18em rgba(0,0,0,.45)) drop-shadow(0 0 .35em rgba(255,126,176,.35))}
 .board-sub{margin:0;font:500 clamp(13px,1.1vw,22px)/1.4 'Noto Sans KR',sans-serif;color:rgba(255,255,255,.74)}
-.stage-full{position:absolute;z-index:4;top:12px;right:12px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-weight:700;opacity:.3;transition:opacity .2s}
+.stage-full{position:absolute;z-index:4;bottom:12px;right:12px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-weight:700;opacity:.3;transition:opacity .2s}
 .stage-full:hover,.stage-full:focus-visible{opacity:1}
 .stage-off{position:absolute;z-index:4;left:50%;bottom:3vh;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:999px;background:rgba(0,0,0,.6);color:var(--gold);font-size:15px}
 @media(prefers-reduced-motion:reduce){.board-inner{animation:none}}
@@ -170,3 +170,9 @@ code{background:#24081d;padding:1px 6px;border-radius:6px;overflow-wrap:anywhere
 .res-big ol.rank li{text-align:start;background:rgba(255,255,255,.07);padding:1.2vh 1vw;font-size:clamp(14px,1.2vw,22px)}
 .res-big ol.rank .n{font:900 clamp(18px,1.6vw,30px) 'Noto Sans KR',sans-serif}
 .res-big .res-note{font-size:clamp(12px,1vw,18px)}
+
+/* 무대 화면 오른쪽 위 관객 QR */
+.stage-qr{position:absolute;z-index:4;top:2.2vh;right:1.6vw;width:clamp(130px,10.5vw,240px);padding:clamp(6px,.6vw,12px);border-radius:clamp(12px,1vw,20px);background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.45);text-align:center}
+.stage-qr-img{line-height:0}
+.stage-qr-img svg{display:block;width:100%;height:auto}
+.stage-qr p{margin:.4vh 0 .2vh;font:700 clamp(12px,.95vw,19px)/1.2 'Noto Sans KR',sans-serif;color:#0b6a36}
