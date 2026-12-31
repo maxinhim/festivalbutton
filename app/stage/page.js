@@ -180,9 +180,16 @@ function Stage({ d, feed, offline }) {
     let fast = 0;
 
     const spawn = () => {
-      const scale = Math.max(0.6, H / 1080) * (0.45 + 1.6 * intensity);
-      const z = Math.pow(Math.random(), 2 - 1.2 * intensity); // 0 멀리 ~ 1 가까이. 최고조일수록 가까운 큰 버블이 많아집니다
-      const r = (7 + z * 68) * scale * (0.85 + Math.random() * 0.3);
+      const base = Math.max(0.6, H / 1080);
+      const z = Math.random(); // 0 멀리 ~ 1 가까이
+      // 크기를 들쭉날쭉하게: 작은 것, 중간, 아주 큰 것을 섞습니다.
+      // 투표가 많을수록 큰 것은 더 커지지만 작은 것도 계속 섞여서 크기 차이가 유지됩니다.
+      const pick = Math.random();
+      let vary;
+      if (pick < 0.55) vary = (0.25 + Math.random() * 0.45) * (0.8 + 0.4 * intensity);
+      else if (pick < 0.88) vary = (0.6 + Math.random() * 0.8) * (0.6 + 0.5 * intensity);
+      else vary = (1.5 + Math.random() * 1.3) * (0.55 + 0.9 * intensity);
+      const r = Math.min(H * 0.17, (7 + z * 68) * base * vary);
       const b = {
         x: W * (0.02 + Math.random() * 0.96),
         y: H + r + Math.random() * 60,
