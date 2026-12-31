@@ -239,13 +239,8 @@ function Stage({ d, feed, offline }) {
         const n = Math.min(Math.floor(acc), Math.ceil(f.queue));
         acc -= n;
         for (let i = 0; i < n; i++) {
-          // 한도에 닿으면 가장 위쪽 버블을 빼고 새 버블을 아래에서 올립니다
-          if (bubbles.length >= aliveCap) {
-            let top = 0;
-            for (let j = 1; j < bubbles.length; j++) if (bubbles[j].y < bubbles[top].y) top = j;
-            if (bubbles[top].y > H * 0.5) break; // 아직 위로 올라간 버블이 없으면 이번에는 쉬어 갑니다
-            bubbles.splice(top, 1);
-          }
+          // 한도에 닿으면 떠 있는 버블을 지우지 않고, 위로 빠져나가 자리가 날 때까지 기다립니다
+          if (bubbles.length >= aliveCap) break;
           spawn();
         }
         f.queue = Math.max(0, f.queue - n);
@@ -272,8 +267,7 @@ function Stage({ d, feed, offline }) {
         const s = reduce ? 0 : Math.sin(b.t * 3 + b.sq) * 0.04;
         const rw = b.r * (1 + s);
         const rh = b.r * (1 - s);
-        const top = b.y / H;
-        const fade = Math.min(1, top < 0.22 ? Math.max(0, top) / 0.22 : 1, b.t * 3);
+        const fade = Math.min(1, b.t * 3); // 처음에만 살짝 나타나고, 화면 위로 나갈 때까지 그대로 보입니다
         ctx.globalAlpha = (0.5 + b.z * 0.5) * fade;
         ctx.drawImage(b.img, x - rw, b.y - rh, rw * 2, rh * 2);
       }
