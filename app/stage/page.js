@@ -277,6 +277,22 @@ function Stage({ d, feed, offline }) {
     else document.documentElement.requestFullscreen?.().catch(() => {});
   };
 
+  // F 키(한글 자판이면 ㄹ)로 전체 화면 켜기/끄기. 글자를 입력하는 칸에서는 무시합니다.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (e.code === 'KeyF' || e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') {
+        e.preventDefault();
+        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+        else document.documentElement.requestFullscreen?.().catch(() => {});
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const open = !!d?.open;
   const name = open ? d.participant || '' : '';
   const len = Math.max(4, [...name].length);
@@ -338,8 +354,8 @@ function Stage({ d, feed, offline }) {
       )}
 
       {offline && <p className="stage-off">연결이 잠시 끊겼어요. 자동으로 다시 연결할게요.</p>}
-      <button className="stage-full" onClick={full}>
-        전체 화면
+      <button className="stage-full" onClick={full} title="F 키로도 켜고 끌 수 있어요">
+        전체 화면 (F)
       </button>
     </main>
   );
