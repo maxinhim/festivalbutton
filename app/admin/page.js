@@ -207,7 +207,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
       {err && <p className="notice">{err}</p>}
 
       <div className="grid">
-        <section className="card live">
+        <section className="card livecard">
           <div className="liveTop">
             <div>
               <span className="lbl">현재 상태</span>
