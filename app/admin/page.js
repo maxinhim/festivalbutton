@@ -318,6 +318,14 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
         <AudienceQR />
 
         <section className="card">
+          <h3>무대 전광판 화면</h3>
+          <p>행사장 스크린에 띄우는 화면이에요. 지금 무대 이름이 전광판에 뜨고, 관객이 누를 때마다 초록 버블이 올라가요. 숫자는 보이지 않아요.</p>
+          <a className="btn pubb" href="/stage" target="_blank" rel="noopener" style={{ display: 'grid', placeItems: 'center', textDecoration: 'none' }}>
+            무대 화면 열기
+          </a>
+        </section>
+
+        <section className="card">
           <h3>무대별 기록</h3>
           <p>투표를 종료할 때마다 한 줄씩 쌓여요.</p>
           <ol className="rounds">

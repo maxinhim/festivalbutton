@@ -122,3 +122,26 @@ code{background:#24081d;padding:1px 6px;border-radius:6px;overflow-wrap:anywhere
 .cover span.word{font-size:min(34vw,30vh)}
 @keyframes pop{from{transform:scale(1.35);opacity:0}to{transform:scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.cover span{animation:none}}
+
+/* 무대 전광판 화면 */
+.stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(70% 60% at 50% 38%,#4a1238 0,#1d0618 60%,#0c020a 100%);color:#fff}
+.stage .spot{position:absolute;top:-10vh;width:38vw;height:120vh;pointer-events:none;background:linear-gradient(to bottom,rgba(255,236,200,.28),rgba(255,236,200,0));clip-path:polygon(45% 0,55% 0,100% 100%,0 100%)}
+.stage .spot-l{left:8vw;transform:rotate(-14deg);transform-origin:top center}
+.stage .spot-r{right:8vw;transform:rotate(14deg);transform-origin:top center}
+.stage .curtain{position:absolute;top:0;bottom:0;width:13vw;z-index:1;background:repeating-linear-gradient(90deg,#5c0a22 0,#8e1638 2.2vw,#5c0a22 4.4vw);box-shadow:inset 0 0 6vw rgba(0,0,0,.55)}
+.stage .curtain-l{left:0;border-bottom-right-radius:40% 6%}
+.stage .curtain-r{right:0;border-bottom-left-radius:40% 6%}
+.stage .valance{position:absolute;top:0;left:0;right:0;height:9vh;z-index:1;background:repeating-radial-gradient(circle at 50% -40%,#8e1638 0 3vh,#5c0a22 3vh 6vh);box-shadow:0 1vh 3vh rgba(0,0,0,.5)}
+.stage .floor{position:absolute;left:0;right:0;bottom:0;height:20vh;background:linear-gradient(#3a1a14,#1a0b08);border-top:.6vh solid #6b3a26;box-shadow:inset 0 2vh 4vh rgba(255,200,140,.12)}
+.stage .bubbles{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.board-frame{position:absolute;z-index:3;left:50%;top:47%;transform:translate(-50%,-50%);width:min(74vw,1500px);padding:clamp(12px,1.6vw,26px);border-radius:clamp(18px,2vw,34px);background:radial-gradient(circle,#ffe39a 0 34%,#d9a53a 46%,transparent 52%) 0 0/clamp(18px,1.7vw,30px) clamp(18px,1.7vw,30px),#3a0f2e;box-shadow:0 0 4vw rgba(255,211,110,.35),0 3vh 6vh rgba(0,0,0,.6);animation:bulbs 1.2s steps(2) infinite}
+@keyframes bulbs{50%{background-position:9px 0}}
+.board{min-height:38vh;border-radius:clamp(10px,1.2vw,20px);background:radial-gradient(circle,rgba(255,255,255,.06) 0 28%,transparent 32%) 0 0/6px 6px,#07010a;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh 3vw;gap:1.2vh;box-shadow:inset 0 0 3vw rgba(0,0,0,.9)}
+.board-label{margin:0;font:400 clamp(20px,2.6vw,48px)/1 'Do Hyeon',sans-serif;color:var(--pink);letter-spacing:.04em}
+.board-name{margin:0;font-family:'Do Hyeon',sans-serif;font-weight:400;line-height:1.08;color:#fff;text-shadow:0 0 .12em rgba(255,126,176,.9),0 0 .4em rgba(255,126,176,.45);overflow-wrap:anywhere;max-width:100%}
+.board-sub{margin:0;font-size:clamp(16px,1.8vw,34px);color:#e6c2d5}
+.board-logo{line-height:0}
+.stage-full{position:absolute;z-index:4;top:12px;right:12px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-weight:700;opacity:.35;transition:opacity .2s}
+.stage-full:hover,.stage-full:focus-visible{opacity:1}
+.stage-off{position:absolute;z-index:4;left:50%;bottom:3vh;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:999px;background:rgba(0,0,0,.6);color:var(--gold);font-size:15px}
+@media(prefers-reduced-motion:reduce){.board-frame{animation:none}}
