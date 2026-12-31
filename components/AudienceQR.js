@@ -32,7 +32,7 @@ export default function AudienceQR() {
       type: 'svg',
       margin: 2,
       errorCorrectionLevel: 'M',
-      color: { dark: '#1c0617', light: '#ffffff' },
+      color: { dark: '#0b6a36', light: '#ffffff' },
     })
       .then(setSvg)
       .catch(() => setSvg(''));
