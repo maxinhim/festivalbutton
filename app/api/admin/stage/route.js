@@ -17,7 +17,12 @@ export async function GET(req) {
           'open', s.round_id is not null and (s.closes_at is null or s.closes_at > now()),
           'participant', (select p.name from participants p where p.id = s.active_participant_id),
           'round_taps', coalesce((select sum(e.count) from round_entries e where e.round_id = s.round_id), 0),
-          'revealed', s.revealed
+          'revealed', s.revealed,
+          'results', case when s.revealed then (
+            select coalesce(json_agg(json_build_object('id', r.id, 'name', r.name, 'score', r.score, 'people', r.people)
+                                     order by r.score desc, r.sort_order, r.id), '[]'::json)
+            from participant_scores() r
+          ) else null end
         ) as d
         from event_state s
         where s.id = 1`;

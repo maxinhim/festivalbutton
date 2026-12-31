@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { withRanks, fmt, mmss, errorText } from '@/lib/rank';
+import { withRanks, fmt, fmtScore, mmss, errorText } from '@/lib/rank';
 import Flower from '@/components/Flower';
 import Setup from '@/components/Setup';
 import AudienceQR from '@/components/AudienceQR';
@@ -144,7 +144,7 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
   const current = parts.find((p) => p.id === s.active_participant_id);
   const selId = parts.some((p) => p.id === sel) ? sel : active ? s.active_participant_id : parts[0]?.id ?? null;
   const elapsed = active && s.started_at ? (now + offset.current - Date.parse(s.started_at)) / 1000 : 0;
-  const max = Math.max(1, ...parts.map((p) => Number(p.taps)));
+  const max = Math.max(0.01, ...parts.map((p) => Number(p.score)));
   const rankOf = Object.fromEntries(withRanks(parts).map((p) => [p.id, p.rank]));
 
   const act = async (body) => {
@@ -254,16 +254,17 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
 
         <section className="card">
           <div className="head">
-            <h3>참가자와 누적 터치</h3>
+            <h3>참가자와 점수</h3>
             <span className="small">관리자에게만 보여요</span>
           </div>
+          <p className="small">점수 = 10번 이상 누른 사람들이 누른 횟수 합 ÷ 투표 시간(초, 3·2·1 제외) ÷ 그 사람 수</p>
           <ul className="plist">
             {parts.length === 0 && <li className="empty">참가자를 추가해 주세요</li>}
             {parts.map((p) => {
               const live = active && s.active_participant_id === p.id;
               return (
                 <li key={p.id} className={live ? 'on' : ''}>
-                  <span className="rk">{Number(p.taps) ? rankOf[p.id] + '위' : '–'}</span>
+                  <span className="rk">{Number(p.score) ? rankOf[p.id] + '위' : '–'}</span>
                   <input
                     type="text"
                     id={'nm' + p.id}
@@ -274,12 +275,17 @@ function Dashboard({ d, conn, load, offset, onLogout }) {
                     onBlur={() => saveName(p)}
                     onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                   />
-                  <span className="cnt">{fmt(p.taps)}</span>
+                  <span className="cnt">
+                    {fmtScore(p.score)}점
+                    <small>
+                      {fmt(p.taps)}회 · {fmt(p.people)}명
+                    </small>
+                  </span>
                   <button className="del" onClick={() => remove(p)} disabled={live} aria-label={p.name + ' 삭제'}>
                     삭제
                   </button>
                   <div className="bar">
-                    <i style={{ width: (Number(p.taps) / max) * 100 + '%' }} />
+                    <i style={{ width: (Number(p.score) / max) * 100 + '%' }} />
                   </div>
                 </li>
               );

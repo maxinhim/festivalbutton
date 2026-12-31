@@ -48,6 +48,8 @@ ol.rank{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 ol.rank li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 12px}
 ol.rank .n{font:400 22px 'Do Hyeon',sans-serif;color:var(--pink)}
 ol.rank .t{font-weight:700;font-variant-numeric:tabular-nums}
+ol.rank .ppl{font-size:12px;color:var(--mut);font-weight:500}
+.res-note{margin:4px 0 0;text-align:center;font-size:13px;color:var(--mut)}
 ol.rank .bar{grid-column:2/4}
 .bar{height:8px;border-radius:9px;background:#24081d;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--pink);border-radius:9px;transition:width .25s}
@@ -85,7 +87,8 @@ select:disabled{opacity:.6}
 .plist li.on{outline:2px solid var(--green)}
 .plist .rk{font:400 19px 'Do Hyeon',sans-serif;color:var(--pink);text-align:center}
 .plist input{min-height:44px}
-.plist .cnt{font-weight:700;font-variant-numeric:tabular-nums;min-width:4ch;text-align:end}
+.plist .cnt{font-weight:700;font-variant-numeric:tabular-nums;min-width:4ch;text-align:end;line-height:1.2}
+.plist .cnt small{display:block;font-weight:500;font-size:12px;color:var(--mut)}
 .plist .del{min-height:44px;border:1px solid var(--line);background:none;border-radius:10px;padding:0 10px;color:var(--mut);font-size:14px}
 .plist .del:disabled{opacity:.35;cursor:not-allowed}
 .plist .bar{grid-column:2/5}
@@ -138,16 +141,32 @@ code{background:#24081d;padding:1px 6px;border-radius:6px;overflow-wrap:anywhere
 .stage .floor{position:absolute;left:0;right:0;bottom:0;height:18vh;background:linear-gradient(#2a120e,#120706);box-shadow:inset 0 2vh 4vh rgba(255,200,140,.1)}
 .stage-shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(75% 70% at 50% 45%,rgba(0,0,0,0) 40%,rgba(0,0,0,.55) 100%),linear-gradient(to top,rgba(0,0,0,.45),rgba(0,0,0,0) 35%)}
 .stage .bubbles{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
-.board{position:absolute;z-index:3;left:50%;top:46%;transform:translate(-50%,-50%);width:min(72vw,1400px);min-height:34vh;padding:5vh 4vw;border-radius:clamp(20px,2.2vw,40px);display:grid;place-items:center;text-align:center;background:linear-gradient(160deg,rgba(40,10,36,.62),rgba(8,2,10,.74));-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,211,110,.12),0 40px 90px rgba(0,0,0,.55),0 0 140px rgba(255,126,176,.22)}
+.board{position:absolute;z-index:3;left:50%;top:40%;transform:translate(-50%,-50%);width:min(52vw,1000px);min-height:20vh;padding:3vh 2.6vw;border-radius:clamp(20px,2.2vw,40px);display:grid;place-items:center;text-align:center;background:linear-gradient(160deg,rgba(40,10,36,.92),rgba(8,2,10,.95));border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,211,110,.12),0 40px 90px rgba(0,0,0,.55),0 0 140px rgba(255,126,176,.22)}
 .board::before{content:"";position:absolute;left:8%;right:8%;top:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(255,211,110,.9),rgba(255,126,176,.9),transparent)}
 .board::after{content:"";position:absolute;left:20%;right:20%;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
-.board-inner{display:flex;flex-direction:column;align-items:center;gap:2.2vh;animation:boardIn .7s cubic-bezier(.2,.7,.2,1)}
+.board-inner{display:flex;flex-direction:column;align-items:center;gap:1.4vh;animation:boardIn .7s cubic-bezier(.2,.7,.2,1)}
 @keyframes boardIn{from{opacity:0;transform:translateY(2vh) scale(.98)}to{opacity:1;transform:none}}
-.board-label{margin:0;font:700 clamp(14px,1.5vw,28px)/1 'Noto Sans KR',sans-serif;color:#ffe1ec;padding:.55em 1.2em;border-radius:999px;background:rgba(255,126,176,.16);border:1px solid rgba(255,126,176,.45)}
+.board-label{margin:0;font:700 clamp(12px,1.05vw,20px)/1 'Noto Sans KR',sans-serif;color:#ffe1ec;padding:.55em 1.2em;border-radius:999px;background:rgba(255,126,176,.16);border:1px solid rgba(255,126,176,.45)}
 .board-label-quiet{background:none;border-color:transparent;color:rgba(255,255,255,.6);font-weight:500}
 .board-name{margin:0;font-family:'Noto Sans KR',sans-serif;font-weight:900;line-height:1.1;letter-spacing:-.02em;max-width:100%;overflow-wrap:anywhere;word-break:keep-all;background:linear-gradient(180deg,#ffffff 0%,#fff1f6 55%,#ffc6dc 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 .06em .18em rgba(0,0,0,.45)) drop-shadow(0 0 .35em rgba(255,126,176,.35))}
-.board-sub{margin:0;font:500 clamp(15px,1.6vw,30px)/1.4 'Noto Sans KR',sans-serif;color:rgba(255,255,255,.74)}
+.board-sub{margin:0;font:500 clamp(13px,1.1vw,22px)/1.4 'Noto Sans KR',sans-serif;color:rgba(255,255,255,.74)}
 .stage-full{position:absolute;z-index:4;top:12px;right:12px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font-weight:700;opacity:.3;transition:opacity .2s}
 .stage-full:hover,.stage-full:focus-visible{opacity:1}
 .stage-off{position:absolute;z-index:4;left:50%;bottom:3vh;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:999px;background:rgba(0,0,0,.6);color:var(--gold);font-size:15px}
 @media(prefers-reduced-motion:reduce){.board-inner{animation:none}}
+
+/* 무대 화면 최종 결과 */
+.board.board-results{top:50%;width:min(76vw,1500px);min-height:auto;padding:3.5vh 3vw}
+.board-results .board-inner{width:100%;animation:boardIn .9s cubic-bezier(.2,.7,.2,1)}
+.res-big{width:100%;padding-top:0;gap:2vh}
+.res-big h2{font:900 clamp(28px,3.6vw,64px)/1.1 'Noto Sans KR',sans-serif;color:#fff}
+.res-big .podium{gap:1.2vw}
+.res-big .podium div{background:rgba(255,255,255,.08);border-radius:18px 18px 8px 8px;padding:2vh 1vw}
+.res-big .podium .p1{background:linear-gradient(#ffd36e,#f0a93c);color:#3a2400;padding-block:4vh 2.4vh}
+.res-big .podium b{font:900 clamp(22px,2.6vw,48px)/1 'Noto Sans KR',sans-serif}
+.res-big .podium span{font-size:clamp(15px,1.6vw,30px);margin-top:.6vh}
+.res-big .podium small{font-size:clamp(13px,1.2vw,22px)}
+.res-big ol.rank{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1vh 1.2vw}
+.res-big ol.rank li{text-align:start;background:rgba(255,255,255,.07);padding:1.2vh 1vw;font-size:clamp(14px,1.2vw,22px)}
+.res-big ol.rank .n{font:900 clamp(18px,1.6vw,30px) 'Noto Sans KR',sans-serif}
+.res-big .res-note{font-size:clamp(12px,1vw,18px)}

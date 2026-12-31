@@ -2,30 +2,43 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import Results from '@/components/Results';
 
 // 무대 전광판 화면. 행사장 스크린에 전체 화면으로 띄워 둡니다.
 // 1초마다 이번 무대에 모인 터치 수를 확인하고, 늘어난 만큼 아래에서 초록 버블이 올라갑니다.
+// 터치가 많을수록 버블이 더 많이, 더 크게, 더 천천히 올라가서 화면을 가득 채웁니다.
 const POLL_MS = 1000;
-const MAX_QUEUE = 600; // 한꺼번에 몰려도 이만큼까지만 띄웁니다
-const MAX_ALIVE = 900; // 화면에 동시에 떠 있는 버블 최대 개수
+const MAX_BUBBLES_PER_SEC = 500; // 터치 1번 = 버블 1개, 이보다 많으면 개수 대신 크기가 커집니다
+const FULL_RATE = 1200; // 초당 터치가 이 정도면 최고조(화면 가득)
+const ALIVE_MAX = 1800; // 동시에 떠 있는 버블 최대 개수 (화면이 버벅이면 자동으로 줄어듭니다)
+const ALIVE_MIN = 400;
 // 무대 배경 영상. public/stage-bg.mp4 에 두면 됩니다. 파일이 없으면 기본 무대 배경이 보입니다.
 const BG_VIDEO = process.env.NEXT_PUBLIC_STAGE_VIDEO || '/stage-bg.mp4';
 
 export default function StagePage() {
   const [view, setView] = useState('loading'); // loading | login | ready | error
   const [d, setD] = useState(null);
-  const queue = useRef(0);
-  const last = useRef({ id: null, taps: 0 });
+  const feed = useRef({ queue: 0, rate: 0, emit: 0 }); // 띄울 버블 수, 초당 터치(부드럽게 만든 값), 초당 띄우는 버블 수
+  const last = useRef({ id: null, taps: 0, at: 0 });
 
   const load = useCallback(async () => {
     const { ok, status, data } = await api('/api/admin/stage');
     if (ok) {
       const id = data.round_id;
       const taps = Number(data.round_taps) || 0;
+      const now = performance.now();
+      const dt = last.current.at ? Math.min(5, Math.max(0.5, (now - last.current.at) / 1000)) : 1;
+      const f = feed.current;
       if (id !== null && id === last.current.id && taps > last.current.taps) {
-        queue.current = Math.min(MAX_QUEUE, queue.current + (taps - last.current.taps));
+        const delta = taps - last.current.taps;
+        f.rate = f.rate * 0.4 + (delta / dt) * 0.6;
+        f.queue = Math.min(MAX_BUBBLES_PER_SEC * 2, f.queue + Math.min(delta, MAX_BUBBLES_PER_SEC * dt));
+        f.emit = f.queue / (POLL_MS / 1000); // 다음 확인 때까지 1초 동안 고르게 띄웁니다
+      } else {
+        f.rate *= 0.4;
       }
-      last.current = { id, taps };
+      if (!data.open && id !== last.current.id) f.rate = 0;
+      last.current = { id, taps, at: now };
       setD(data);
       setView('ready');
     } else if (status === 401) setView('login');
@@ -43,7 +56,7 @@ export default function StagePage() {
   }, [view, load]);
 
   if (view === 'login') return <Login onDone={load} />;
-  return <Stage d={d} queue={queue} offline={view === 'error'} />;
+  return <Stage d={d} feed={feed} offline={view === 'error'} />;
 }
 
 function Login({ onDone }) {
@@ -123,7 +136,7 @@ function makeSprite(hue) {
   return c;
 }
 
-function Stage({ d, queue, offline }) {
+function Stage({ d, feed, offline }) {
   const canvasRef = useRef(null);
   const [video, setVideo] = useState('loading'); // loading | ok | none
 
@@ -136,7 +149,7 @@ function Stage({ d, queue, offline }) {
     let H = 0;
     let dpr = 1;
     const resize = () => {
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(1.5, window.devicePixelRatio || 1);
       W = canvas.clientWidth;
       H = canvas.clientHeight;
       canvas.width = Math.round(W * dpr);
@@ -151,16 +164,22 @@ function Stage({ d, queue, offline }) {
     let prev = performance.now();
     let raf = 0;
 
+    let intensity = 0; // 0 조용함 ~ 1 최고조
+    let aliveCap = ALIVE_MAX;
+    let slow = 0;
+    let acc = 0;
+    let fast = 0;
+
     const spawn = () => {
-      const scale = Math.max(0.6, H / 1080);
-      const z = Math.pow(Math.random(), 1.8); // 0 멀리 ~ 1 가까이, 작은 버블이 더 많게
+      const scale = Math.max(0.6, H / 1080) * (0.45 + 1.6 * intensity);
+      const z = Math.pow(Math.random(), 2 - 1.2 * intensity); // 0 멀리 ~ 1 가까이. 최고조일수록 가까운 큰 버블이 많아집니다
       const r = (7 + z * 68) * scale * (0.85 + Math.random() * 0.3);
       const b = {
         x: W * (0.02 + Math.random() * 0.96),
         y: H + r + Math.random() * 60,
         r,
         z,
-        vy: H / (6.2 - z * 3.4 + Math.random() * 1.2), // 멀리 있는 건 6초쯤, 가까운 건 3초쯤
+        vy: (H / (6.2 - z * 3.4 + Math.random() * 1.2)) * (1 - 0.3 * intensity), // 멀리 있는 건 6초쯤, 가까운 건 3초쯤
         amp: (6 + Math.random() * 18) * (0.6 + z),
         freq: 0.8 + Math.random() * 1.6,
         ph: Math.random() * Math.PI * 2,
@@ -179,16 +198,52 @@ function Stage({ d, queue, offline }) {
     };
 
     const frame = (now) => {
-      const dt = Math.min(0.05, (now - prev) / 1000);
+      const dt = Math.min(0.1, (now - prev) / 1000);
       prev = now;
-      // 대기 중인 버블을 1초 안쪽에 나눠서 띄웁니다
-      if (queue.current > 0) {
-        const n = Math.min(queue.current, Math.max(1, Math.ceil(queue.current / 40)), 12);
-        for (let i = 0; i < n && bubbles.length < MAX_ALIVE; i++) spawn();
-        queue.current -= n;
+      const f = feed.current;
+      const target = Math.min(1, Math.sqrt(f.rate / FULL_RATE)); // 초당 20번이면 0.13, 300번이면 0.5, 1200번이면 1
+      intensity += (target - intensity) * Math.min(1, dt * 1.5);
+
+      // 화면이 버벅이면 동시에 띄우는 버블 수를 줄이고, 여유가 있으면 다시 늘립니다
+      if (dt > 0.028) slow += 1;
+      else if (dt < 0.019) fast += 1;
+      if (slow > 20) {
+        aliveCap = Math.max(ALIVE_MIN, aliveCap * 0.85);
+        slow = 0;
+        fast = 0;
+      } else if (fast > 120) {
+        aliveCap = Math.min(ALIVE_MAX, aliveCap * 1.1);
+        fast = 0;
+        slow = 0;
       }
+
+      // 대기 중인 버블을 다음 확인 때까지 고르게 나눠서 띄웁니다
+      if (f.queue > 0) {
+        acc += Math.max(f.emit, 2) * dt;
+        const n = Math.min(Math.floor(acc), Math.ceil(f.queue));
+        acc -= n;
+        for (let i = 0; i < n; i++) {
+          // 한도에 닿으면 가장 위쪽 버블을 빼고 새 버블을 아래에서 올립니다
+          if (bubbles.length >= aliveCap) {
+            let top = 0;
+            for (let j = 1; j < bubbles.length; j++) if (bubbles[j].y < bubbles[top].y) top = j;
+            if (bubbles[top].y > H * 0.5) break; // 아직 위로 올라간 버블이 없으면 이번에는 쉬어 갑니다
+            bubbles.splice(top, 1);
+          }
+          spawn();
+        }
+        f.queue = Math.max(0, f.queue - n);
+      } else acc = 0;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
+      if (intensity > 0.02) {
+        // 응원이 뜨거울수록 바닥에서 초록빛이 차오릅니다
+        const glow = ctx.createLinearGradient(0, H, 0, H * (1 - 0.6 * intensity));
+        glow.addColorStop(0, `rgba(46,204,113,${0.45 * intensity})`);
+        glow.addColorStop(1, 'rgba(46,204,113,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, H * 0.3, W, H * 0.7);
+      }
       let w = 0;
       for (let i = 0; i < bubbles.length; i++) {
         const b = bubbles[i];
@@ -215,7 +270,7 @@ function Stage({ d, queue, offline }) {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [queue]);
+  }, [feed]);
 
   const full = () => {
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
@@ -225,22 +280,19 @@ function Stage({ d, queue, offline }) {
   const open = !!d?.open;
   const name = open ? d.participant || '' : '';
   const len = Math.max(4, [...name].length);
-  const nameSize = `min(${(60 / len).toFixed(2)}vw, 17vh)`;
+  const nameSize = `min(${(40 / len).toFixed(2)}vw, 11vh)`;
 
   let label = '';
   let title = '슈퍼스타 사꽃';
   let sub = d ? '곧 다음 무대가 시작돼요' : '연결하는 중이에요';
-  let size = 'min(10vw, 16vh)';
+  let size = 'min(6.5vw, 10vh)';
   if (open) {
     label = '지금 무대';
     title = name;
     sub = '초록 버튼을 눌러 응원해 주세요';
     size = nameSize;
-  } else if (d?.revealed) {
-    label = '슈퍼스타 사꽃';
-    title = '결과 발표';
-    sub = '휴대폰에서 순위를 확인해 주세요';
   }
+  const revealed = !open && !!d?.revealed;
 
   return (
     <main className={'stage' + (video === 'ok' ? ' has-video' : '')}>
@@ -267,15 +319,23 @@ function Stage({ d, queue, offline }) {
       <div className="stage-shade" aria-hidden="true" />
       <canvas ref={canvasRef} className="bubbles" aria-hidden="true" />
 
-      <section className="board" aria-live="polite">
-        <div key={title} className="board-inner">
-          {label ? <p className="board-label">{label}</p> : <p className="board-label board-label-quiet">사랑이꽃피는교회 연말 페스티벌</p>}
-          <h1 className="board-name" style={{ fontSize: size }}>
-            {title}
-          </h1>
-          <p className="board-sub">{sub}</p>
-        </div>
-      </section>
+      {revealed ? (
+        <section className="board board-results" aria-live="polite">
+          <div className="board-inner">
+            <Results list={d.results} big />
+          </div>
+        </section>
+      ) : (
+        <section className="board" aria-live="polite">
+          <div key={title} className="board-inner">
+            {label ? <p className="board-label">{label}</p> : <p className="board-label board-label-quiet">사랑이꽃피는교회 연말 페스티벌</p>}
+            <h1 className="board-name" style={{ fontSize: size }}>
+              {title}
+            </h1>
+            <p className="board-sub">{sub}</p>
+          </div>
+        </section>
+      )}
 
       {offline && <p className="stage-off">연결이 잠시 끊겼어요. 자동으로 다시 연결할게요.</p>}
       <button className="stage-full" onClick={full}>
